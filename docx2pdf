@@ -1,0 +1,29 @@
+#!/bin/bash
+# 使い方: ./docx2pdf 論文.docx [他.docx ...]   → 同じ場所に 論文.pdf を作る
+# 既定は Microsoft Word で変換（Wordの見た目そのまま）。Wordが無い時は LibreOffice。
+# ./docx2pdf --lo 論文.docx  で LibreOffice を強制。
+use_lo=0
+[ "$1" = "--lo" ] && { use_lo=1; shift; }
+[ $# -eq 0 ] && { echo "usage: $0 [--lo] file.docx ..."; exit 1; }
+for f in "$@"; do
+  in="$(cd "$(dirname "$f")" && pwd)/$(basename "$f")"
+  out="${in%.*}.pdf"
+  if [ $use_lo -eq 0 ] && [ -d "/Applications/Microsoft Word.app" ]; then
+    echo "Word で変換: $in"
+    osascript - "$in" "$out" <<'A'
+on run argv
+  set inP to item 1 of argv
+  set outP to item 2 of argv
+  tell application "Microsoft Word"
+    open (POSIX file inP)
+    save as active document file name outP file format format PDF
+    close active document saving no
+  end tell
+end run
+A
+  else
+    echo "LibreOffice で変換: $in"
+    soffice --headless --convert-to pdf --outdir "$(dirname "$in")" "$in" >/dev/null
+  fi
+  [ -f "$out" ] && echo "→ $out" || echo "失敗: $in"
+done
